@@ -1,0 +1,26 @@
+# Acceptance tests
+Use deterministic mock AI, Testcontainers PostgreSQL, JUnit, ArchUnit, Vitest and Playwright; optional live provider tests. Each task requires positive/negative tests and actual results.
+- AC01: World isolation: cross-world references rejected.
+- AC02: Secret event: distant NPC cannot react until delivery; false rumor can create false belief.
+- AC03: PC autonomy: malicious AI proposal rejected.
+- AC04: Major war: pause before effects; approve exactly once; reject no effects.
+- AC05: Replay: same state/rules/recorded proposals/draws same outcome.
+- AC06: Crash between jobs and during inference: resume without duplicate effects.
+- AC07: Protected fact: blocked ordinary mutation.
+- AC08: Hypothetical conversation: canonical state hash unchanged.
+- AC09: Resources: unauthorized negative balance rejected.
+- AC10: Restore: clock/state/queue restored, superseded history retained.
+- AC11: AI outage: pause dependent task; manual CRUD works; no cloud fallback.
+- AC12: Session import: confirmed outcome never rerolled; ambiguity reviewed.
+- AC13: Causal inspection: trace multi-parent chain, reject cycles.
+- AC14: Generation: major entity requires approval; unknown remains unknown.
+- AC15: Map: route duration governs arrival; no cross-world routes.
+- AC16: Faction: authority/resources constrain actions; magic costs enforced.
+- AC17: DM assistant: record references and approval for changes.
+- AC18: Live mode: create reviewed NPC, record session and inspect scene.
+- AC19: Portable export/import: preserve state/history/assets; exclude credentials.
+- AC20: Scale fixture: 1000 NPCs/100 settlements/50 factions; measure rule-only and AI runs, approve hardware-specific thresholds.
+- AC21: Security: malicious document instructions, upload traversal, secret logs and invalid origin rejected.
+- AC22: Narrative detection: no canonical effects until appropriate review.
+- AC23: Memory: significant retained, summary lineage and permission preserved.
+- AC24: Governance: tracker and ADRs updated, no unapproved scope changes.

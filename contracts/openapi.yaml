@@ -1,0 +1,439 @@
+openapi: 3.1.0
+info:
+  title: Living World Engine endpoint inventory (draft)
+  version: 0.1.0
+  description: Inventory only; finalize typed bodies, status codes, errors, idempotency
+    and revision checks before coding.
+servers:
+- url: /api/v1
+paths:
+  /worlds:
+    get:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+    post:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+  /worlds/{id}:
+    get:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /worlds/{id}/entities:
+    get:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /worlds/{id}/characters:
+    get:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /characters/{id}:
+    get:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /characters/{id}/thoughts:
+    get:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /characters/{id}/thought-preview:
+    post:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /characters/{id}/memories:
+    get:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /characters/{id}/beliefs:
+    get:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /characters/{id}/relationships:
+    get:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /characters/{id}/plans:
+    get:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /worlds/{id}/locations:
+    get:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /worlds/{id}/factions:
+    get:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /worlds/{id}/events:
+    get:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /events/{id}/causality:
+    get:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /worlds/{id}/simulation-runs:
+    post:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /simulation-runs/{id}:
+    get:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /simulation-runs/{id}/pause:
+    post:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /simulation-runs/{id}/resume:
+    post:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /simulation-runs/{id}/cancel:
+    post:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /simulation-runs/{id}/stream:
+    get:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /worlds/{id}/approvals:
+    get:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /approvals/{id}/decision:
+    post:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /worlds/{id}/imports:
+    post:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /imports/{id}/commit:
+    post:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /worlds/{id}/conversations:
+    post:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /conversations/{id}/messages:
+    post:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /conversations/{id}/commit:
+    post:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /worlds/{id}/snapshots:
+    get:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /snapshots/{id}/restore:
+    post:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /worlds/{id}/export:
+    post:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /ai/providers:
+    get:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+  /ai/providers/{id}/test:
+    post:
+      responses:
+        default:
+          description: Draft response; must be specified before implementation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid

@@ -1,0 +1,1 @@
+Synthetic test world: two settlements connected by a 24-hour route, one witness, one distant NPC, one PC, two factions, secret event and messenger. Build deterministic fixture with fixed UUIDs; test delivery before/after arrival, major approval, resource conservation and replay. Not Thelinor canon.

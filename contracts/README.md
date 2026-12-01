@@ -1,0 +1,1 @@
+Draft starter contracts, not complete production interfaces. Finalize each endpoint request/response/error, every AI task schema and full migration DDL at its milestone before implementation. Do not generate production code from incomplete contracts without review.

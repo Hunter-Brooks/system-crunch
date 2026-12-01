@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NPC decision draft",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "actorId",
+    "decisionType",
+    "rationaleSummary",
+    "referencedBeliefIds"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "actorId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "decisionType": {
+      "enum": [
+        "INACTION",
+        "PURSUE_GOAL",
+        "RECONSIDER"
+      ]
+    },
+    "rationaleSummary": {
+      "type": "string",
+      "maxLength": 1000
+    },
+    "subjectiveThought": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "referencedBeliefIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
+    "proposedAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "targetIds",
+        "estimatedDurationMinutes"
+      ],
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "targetIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "estimatedDurationMinutes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

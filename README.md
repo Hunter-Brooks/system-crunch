@@ -1,0 +1,2 @@
+# Living World Engine
+Local-first, system-independent fantasy world simulator and DM workspace. Start with AGENTS.md, IMPLEMENTATION_STATUS.md and docs/implementation/README.md. Specifications are authoritative for product intent; draft technical contracts require review before implementation. No application code is supplied. Extract into repository root, commit, then use .github/prompts/bootstrap.prompt.md in Copilot Agent mode.
