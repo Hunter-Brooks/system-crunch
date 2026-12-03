@@ -1,0 +1,27 @@
+# Local development database. Non-AI operations run fully offline (R15).
+# Secrets come from .env (git-ignored); see .env.example for variable names.
+name: system-crunch
+
+services:
+  db:
+    build:
+      context: ./infra/postgres
+    image: system-crunch/postgres-postgis-pgvector:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${LWE_DB_NAME:-lwe}
+      POSTGRES_USER: ${LWE_DB_USER:-lwe}
+      POSTGRES_PASSWORD: ${LWE_DB_PASSWORD:?Set LWE_DB_PASSWORD in .env}
+    ports:
+      # Bound to loopback only; the database is never exposed to the network.
+      - "127.0.0.1:${LWE_DB_PORT:-5432}:5432"
+    volumes:
+      - lwe-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  lwe-db-data:

@@ -1,3 +1,67 @@
 # Implementation status
-No application code implemented. All tasks pending. Next: M01.
+Application code exists for M01 task 2 (backend skeleton, frontend scaffold). M01 task 1 complete. M01 task 2 partial; see below.
 Record each task ID, status, files changed, commands and actual test results, blockers, approved ADRs and next action. Hardware and dependency versions unknown. Draft contracts must be finalized at relevant gates.
+
+## Readiness review (session 2026-12-01)
+Repository state: git branch main, single commit "intialize", working tree clean. Contains docs, draft contracts (contracts/openapi.yaml inventory only; contracts/database/core-reference.sql explicitly non-executable), seeds, and .env.example placeholder. No application code, no pom.xml, no package.json, no docker-compose.yml, no CI config.
+
+Toolchain observed (read-only check, not installed or changed):
+- Java: 23.0.1 (spec requires Java 21, see B01)
+- Maven: 3.9.15
+- Node: v20.12.2, npm 10.5.0 (see B06)
+- Docker: client 29.6.1; daemon status not verified
+- Ollama: 0.6.6
+
+Draft contracts/spec gaps affecting M01:
+- openapi.yaml: every response is "Draft response"; no typed bodies, errors or status codes (not implementable before M02+ gates).
+- core-reference.sql: not executable; lacks revision lineage, immutable event enforcement, cycle checks and run ownership.
+- persistence.md: explicit columns/constraints for all table groups are a mandatory gate before each affected milestone.
+- .env.example: variable names unconfirmed ("confirm actual names during M01").
+- AC01 (cross-world reference rejection) and AC21 (upload traversal, malicious documents, invalid origin, secret logs) reference features that do not exist until M02/M06/M10; M01 acceptance mapping is ambiguous (see B04).
+
+## Decisions (approved, see docs/decisions/0001-m01-readiness-decisions.md)
+- B01 Java: JDK 21 LTS. Installed Eclipse Temurin 21.0.13 at C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot (verified with java -version). User-level JAVA_HOME set to that path (registry). Maven reads it in newly opened terminals; the already-open shell still reports JDK 23.0.1.
+- B06 Node 22: resolved side-by-side. Node.js 22.23.5 extracted to C:\Users\Grand Nagus\tools\node-v22.23.5-win-x64 (verified node -v). MSI install failed with exit 1603 due to existing Node.js 25.9.0 and was not retried; existing installs untouched. Frontend commands must use this Node 22 path (or PATH prepended) until PATH is changed by you.
+- B03 Spring Boot line: 4.x. TypeScript line: 5.x.
+- B02 Layout: monorepo (backend/, frontend/).
+- B04 M01 acceptance: partial M01 (localhost bind, origin validation, health, log secret redaction); AC01 and remaining AC21 deferred to M02/M06/M10.
+- B05 PostgreSQL: custom image with PostGIS and pgvector.
+- B07 CI: GitHub Actions.
+- B08 Flyway V1: extensions and health table only.
+
+## Blockers
+- B03 Dependency pins: APPROVED by developer (2026-12-01): the list below. Not yet installed; installation belongs to M01 task 2.
+  Backend (Java 21, Maven): Spring Boot parent 4.2.0 (manages Flyway, PostgreSQL driver, JUnit, Jackson, Hibernate); Testcontainers 2.0.5; ArchUnit 1.5.1. Flyway uses the Boot-managed version (registry latest 13.13.0).
+  Frontend (Node 22.23.5): vite 8.4.0; vitest 5.1.2; typescript 5.9.3; react 19.3.1; @vitejs/plugin-react 6.3.0; @playwright/test 1.65.2; @tanstack/react-query 5.108.4; zustand 5.1.0; tailwindcss 4.3.5; leaflet 1.9.4; @xyflow/react 13.0.3; react-router-dom 7.18.7; shadcn/ui via its CLI (no npm pin yet).
+- Docker daemon status not verified; required before M01 Compose work.
+
+## Task status
+- M01 task 1 (inspect current state and finalize contracts with human): completed. Readiness review recorded; decisions B01 to B08 resolved; pin list approved.
+- M01 task 2 (Maven/React initialization, Compose PostgreSQL extensions, Flyway V1, health, CI, localhost security): partially complete.
+  - Backend skeleton, Flyway V1, health endpoint, origin validation, log redaction: implemented (earlier session).
+  - Compose PostgreSQL 17 image (PostGIS 3, pgvector): running as system-crunch-db-1, healthy, bound to 127.0.0.1:5433 (LWE_DB_PORT=5433 at creation). Port 5432 not used: the container's password was held only in the earlier shell session, so recreating it on 5432 needs the volume reset (not done, needs approval).
+  - Frontend scaffold in frontend/ (Vite 8.4.0, React 19.3.1, react-dom 19.3.1, TypeScript 5.9.3, Vitest 5.1.2, @vitejs/plugin-react 6.3.0). Type packages @types/react and @types/react-dom installed as ^19 (not in the approved list; needed for TSX). Playwright, Tailwind, Leaflet, React Query, Zustand, Router, xyflow and shadcn deliberately not installed (M01 does not use them).
+  - GitHub Actions CI (.github/workflows/ci.yml): created (session 2026-12-02). Backend job runs `mvn -B verify` on Java 21 (Temurin); frontend job runs npm ci, typecheck, test, build on Node 22. NOT run: workflow has not executed on GitHub and no remote is verified; local YAML not linted. Uses `mvn` rather than `./mvnw` because the Linux executable bit of mvnw is not verified from Windows.
+- M01 task 3 (tests) and task 4 (contracts, ADRs, tracker, milestone review): in progress.
+
+## Test results (session 2026-12-01, actual)
+- Frontend under Node 22.23.5 (frontend/): npm run typecheck exit 0; npm test exit 0 (2 tests passed); npm run build exit 0.
+- Backend mvn -B verify (JDK 21, earlier session): BUILD SUCCESS, 13 tests, 0 failures, 0 errors.
+- Backend re-verify after Docker restart (session 2026-12-02, JDK 21.0.13, `mvn -B verify` in backend/, log backend/target/verify.log): BUILD SUCCESS. Tests run: 13, Failures: 0, Errors: 0 (ArchitectureTest 2, BackendApplicationTests 1, DatabaseFoundationTest 4 with Testcontainers postgres:17-trixie image, HealthAndOriginTest 5, LoggingRedactionTest 1). Maven printed a Mockito-agent warning, not a failure.
+- Docker daemon: restarted by developer approval; responds (server version 29.6.1).
+- Database: `docker start system-crunch-db-1` (session 2026-12-02): healthy, 127.0.0.1:5433->5432. Started without Compose, so no secret was read or written.
+- Frontend re-run in session 2026-12-02: not repeated; results above are from the earlier session.
+
+## Blocking issue
+- Resolved (session 2026-12-02): developer freed space on C:; the backend verify above ran successfully. Earlier cause: C: had 0 GB free.
+
+## Next action
+- Approved 2026-12-02: PostgreSQL on 127.0.0.1:5433 (ADR 0001 decision 10). Volume system-crunch_lwe-db-data reset (ADR decision 11). Local .env created with a generated password (git-ignored, not recorded here). `docker compose config --quiet` exit 0; `docker compose up -d db` started system-crunch-db-1, healthy, 127.0.0.1:5433->5432.
+- Approved 2026-12-02: @types/react and @types/react-dom ^19 (ADR 0001 decision 9).
+- Open M01 items before final closure: (1) GitHub Actions workflow has not run (no remote verified); (2) docs/testing/traceability.md updated for ADR decision 4 (session 2026-12-02: M01 row AC24 only, M10 row gets AC21); (3) Compose `db` health on 5433 was checked via docker start, not via docker compose up.
+- Commit only when authorized. Nothing committed.
+
+## Frontend re-verification (session 2026-12-02, Node 22.23.5)
+- npm run typecheck: exit 0. npm test: exit 0, 2 tests passed. npm run build: exit 0.
+- Node 22 path: C:\Users\Grand Nagus\tools\node-v22.23.5-win-x64. Open a new terminal to pick up JAVA_HOME.
+- Open questions: none blocking. Other unverified items: Ollama 0.6.6 installed (version choice for M06 deferred).

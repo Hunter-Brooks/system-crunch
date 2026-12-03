@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <!--
+        Console logging with secret redaction (AC21, B04). Values of secret-like keys are replaced
+        before output. Logback %replace runs on the formatted message only; stack traces are not redacted.
+    -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{ISO8601} %-5level [%thread] %logger{36} - %replace(%msg){'(?i)(password|passwd|secret|token|api[-_]?key|authorization)(\s*[=:]\s*)[^\s,;]+', '$1$2[REDACTED]'}%n</pattern>
+        </encoder>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>
