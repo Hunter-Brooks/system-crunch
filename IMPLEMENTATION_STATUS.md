@@ -53,6 +53,8 @@ Draft contracts/spec gaps affecting M01:
 - Frontend re-run in session 2026-12-02: not repeated; results above are from the earlier session.
 - Backend re-verify with new ConfigurationPolicyTest (session 2026-12-03, JDK 21, `mvn -B verify`, log backend/target/verify.log): BUILD SUCCESS. Tests run: 16 (ArchitectureTest 2, BackendApplicationTests 1, ConfigurationPolicyTest 3, DatabaseFoundationTest 4, HealthAndOriginTest 5, LoggingRedactionTest 1), 0 failures, 0 errors.
 - Gap resolutions by judgement (2026-12-03, ADR 0001 decisions 4, 12-14; reversible): AC21 split per decision 4; Playwright deferred to the first UI milestone; .env.example names accepted; localhost policy tested via ConfigurationPolicyTest.
+- Health contract (ADR 0001 decision 15): contracts/openapi.yaml now types GET /actuator/health (200 UP, 403, 503 DOWN). YAML parsed with SnakeYAML 2.7 from the local Maven cache (34 paths); no new packages installed.
+- Pushed 2026-12-03: origin/main moved da9f025..e815b9c (commits ca52d92 and e815b9c). Contract change committed separately after that; CI for the newest commit is recorded after its run completes.
 
 ## Blocking issue
 - Resolved (session 2026-12-02): developer freed space on C:; the backend verify above ran successfully. Earlier cause: C: had 0 GB free.

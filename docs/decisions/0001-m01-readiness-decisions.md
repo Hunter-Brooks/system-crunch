@@ -19,7 +19,7 @@ Requirements: R01 R15 R19. Acceptance: AC01 AC21 AC24 (AC01 and AC21 partly defe
 
 12. Playwright (@playwright/test 1.65.2, approved pin) is not installed in M01. Judgement call (2026-12-03): M01 has no user-facing behavior beyond the Vite scaffold, so UI tests are Vitest only. Playwright is added at the first milestone with UI behavior, which needs browser downloads and disk space on C:. Reversible on developer request.
 13. .env.example variable names (LWE_DB_NAME, LWE_DB_USER, LWE_DB_PASSWORD, LWE_DB_PORT, LWE_SERVER_PORT) are accepted as the M01 naming confirmation (judgement call, 2026-12-03). Values are placeholders; the real password lives only in the git-ignored .env.
-14. Localhost and exposure policy (server.address 127.0.0.1, health-only exposure, no password default) is covered by a configuration test (ConfigurationPolicyTest). Runtime bind is not separately tested; the Compose port binding is 127.0.0.1 only.
+15. Health contract (judgement call, 2026-12-03): GET /actuator/health is added to contracts/openapi.yaml with typed responses 200 (status UP), 403 (rejected Origin, empty body) and 503 (status DOWN). Operation-level servers override sets the root path, because the rest of the contract uses /api/v1. Other endpoints remain draft until their milestones.
 
 ## Consequences
 - Decisions 1, 2, 5, 7 and 8 are implementable without further input once decision 3 is approved.

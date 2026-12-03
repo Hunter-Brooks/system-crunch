@@ -420,6 +420,43 @@ paths:
         schema:
           type: string
           format: uuid
+  /actuator/health:
+    get:
+      summary: Liveness and database health (M01). Localhost only; no component details.
+      servers:
+      - url: /
+      security: []
+      responses:
+        '200':
+          description: Service is up.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - status
+                properties:
+                  status:
+                    type: string
+                    enum:
+                    - UP
+                additionalProperties: false
+        '403':
+          description: Request Origin header is present and not allow-listed (empty body).
+        '503':
+          description: Database unavailable (status DOWN, no component details).
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - status
+                properties:
+                  status:
+                    type: string
+                    enum:
+                    - DOWN
+                additionalProperties: false
   /ai/providers:
     get:
       responses:
