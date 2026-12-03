@@ -1,26 +1,43 @@
 openapi: 3.1.0
 info:
   title: Living World Engine endpoint inventory (draft)
-  version: 0.1.0
-  description: Inventory only; finalize typed bodies, status codes, errors, idempotency
-    and revision checks before coding.
+  version: 0.2.0
+  description: M01 health and M02 world management endpoints are typed. Every world-scoped endpoint returns 404 (Problem) when the world does not exist. All other paths remain draft inventory and must be finalized at their milestone gate before coding.
 servers:
 - url: /api/v1
 paths:
   /worlds:
     get:
+      summary: List worlds.
       responses:
-        default:
-          description: Draft response; must be specified before implementation
+        '200':
+          description: Worlds.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/World'
     post:
+      summary: Create a world.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateWorldRequest'
       responses:
-        default:
-          description: Draft response; must be specified before implementation
+        '201':
+          description: World created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/World'
+        '400':
+          $ref: '#/components/responses/Problem'
   /worlds/{id}:
     get:
-      responses:
-        default:
-          description: Draft response; must be specified before implementation
+      summary: Get one world.
       parameters:
       - name: id
         in: path
@@ -28,6 +45,15 @@ paths:
         schema:
           type: string
           format: uuid
+      responses:
+        '200':
+          description: World.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/World'
+        '404':
+          $ref: '#/components/responses/Problem'
     patch:
       responses:
         default:
@@ -51,11 +77,101 @@ paths:
         schema:
           type: string
           format: uuid
+  /worlds/{id}/entities/search:
+    get:
+      summary: Case-insensitive substring search over live entity names and aliases. LIKE wildcards in q are matched literally. Blank q is rejected. Results are capped at 100 and ordered by name (cap is an implementation detail pending developer confirmation).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Matching entities.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SearchHit'
+        '400':
+          $ref: '#/components/responses/Problem'
+  /worlds/{id}/entities/{entityId}/aliases:
+    post:
+      summary: Add an alias to an entity in this world.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: entityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AliasRequest'
+      responses:
+        '201':
+          description: Alias added.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /worlds/{id}/entities/{entityId}/archive:
+    post:
+      summary: Archive a live entity. The expectedRevision must match the current revision. Archiving an already archived entity is rejected.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: entityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArchiveRequest'
+      responses:
+        '200':
+          description: Entity archived.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entity'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
   /worlds/{id}/characters:
     get:
-      responses:
-        default:
-          description: Draft response; must be specified before implementation
+      summary: List characters (PCs and NPCs) in the world.
       parameters:
       - name: id
         in: path
@@ -63,10 +179,17 @@ paths:
         schema:
           type: string
           format: uuid
+      responses:
+        '200':
+          description: Characters.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Character'
     post:
-      responses:
-        default:
-          description: Draft response; must be specified before implementation
+      summary: Create a PC or an NPC. An NPC requires tier; a PC must not carry a tier.
       parameters:
       - name: id
         in: path
@@ -74,6 +197,21 @@ paths:
         schema:
           type: string
           format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CharacterRequest'
+      responses:
+        '201':
+          description: Character created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Character'
+        '400':
+          $ref: '#/components/responses/Problem'
   /characters/{id}:
     get:
       responses:
@@ -171,9 +309,7 @@ paths:
           format: uuid
   /worlds/{id}/locations:
     get:
-      responses:
-        default:
-          description: Draft response; must be specified before implementation
+      summary: List locations in the world.
       parameters:
       - name: id
         in: path
@@ -181,11 +317,44 @@ paths:
         schema:
           type: string
           format: uuid
+      responses:
+        '200':
+          description: Locations.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Location'
+    post:
+      summary: Create a location. A parentId, when given, must be a live location in this world.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LocationRequest'
+      responses:
+        '201':
+          description: Location created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Location'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
   /worlds/{id}/factions:
     get:
-      responses:
-        default:
-          description: Draft response; must be specified before implementation
+      summary: List factions in the world.
       parameters:
       - name: id
         in: path
@@ -193,6 +362,312 @@ paths:
         schema:
           type: string
           format: uuid
+      responses:
+        '200':
+          description: Factions.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Faction'
+    post:
+      summary: Create a faction.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FactionRequest'
+      responses:
+        '201':
+          description: Faction created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Faction'
+        '400':
+          $ref: '#/components/responses/Problem'
+  /worlds/{id}/factions/{factionId}/roles:
+    post:
+      summary: Create a role owned by a faction. authorityLevel must be zero or greater.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: factionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FactionRoleRequest'
+      responses:
+        '201':
+          description: Role created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FactionRole'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /worlds/{id}/factions/{factionId}/memberships:
+    post:
+      summary: Add a live character to a faction. A roleId, when given, must belong to this faction in this world.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: factionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MembershipRequest'
+      responses:
+        '201':
+          description: Membership added.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Membership'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /worlds/{id}/population-groups:
+    get:
+      summary: List population groups in the world.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Population groups.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PopulationGroup'
+    post:
+      summary: Create a population group. memberCount must be zero or greater.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PopulationGroupRequest'
+      responses:
+        '201':
+          description: Population group created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PopulationGroup'
+        '400':
+          $ref: '#/components/responses/Problem'
+  /worlds/{id}/territories:
+    get:
+      summary: List territories in the world.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Territories.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Territory'
+    post:
+      summary: Create a territory. A boundaryWkt, when given, must be a valid planar POLYGON in WKT.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TerritoryRequest'
+      responses:
+        '201':
+          description: Territory created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Territory'
+        '400':
+          $ref: '#/components/responses/Problem'
+  /worlds/{id}/territories/{territoryId}/claims:
+    post:
+      summary: Claim a territory for a live faction or population group in this world.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: territoryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClaimRequest'
+      responses:
+        '201':
+          description: Claim recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /worlds/{id}/routes:
+    get:
+      summary: List routes in the world.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Routes.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Route'
+    post:
+      summary: Create a route. durationMinutes must be at least 1; origin and destination must differ and be live in this world.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RouteRequest'
+      responses:
+        '201':
+          description: Route created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Route'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /worlds/{id}/map-assets:
+    get:
+      summary: List map assets in the world.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Map assets.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MapAsset'
+    post:
+      summary: Register a map asset. planarScaleUnitsPerPixel, when given, must be greater than zero.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MapAssetRequest'
+      responses:
+        '201':
+          description: Map asset registered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MapAsset'
+        '400':
+          $ref: '#/components/responses/Problem'
   /worlds/{id}/events:
     get:
       responses:
@@ -474,3 +949,477 @@ paths:
         schema:
           type: string
           format: uuid
+components:
+  responses:
+    Problem:
+      description: Problem detail (RFC 9457). The status field matches the HTTP status code.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      required:
+      - title
+      - status
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+    World:
+      type: object
+      required:
+      - id
+      - name
+      - worldMinute
+      - revision
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        worldMinute:
+          type: integer
+          format: int64
+        revision:
+          type: integer
+          format: int64
+    CreateWorldRequest:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          pattern: '\S'
+          maxLength: 120
+          description: Blank or whitespace-only values are rejected.
+    EntityKind:
+      type: string
+      enum:
+      - character
+      - location
+      - territory
+      - route
+      - map_asset
+      - faction
+      - population_group
+    Entity:
+      type: object
+      required:
+      - id
+      - kind
+      - name
+      - archived
+      - revision
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/EntityKind'
+        name:
+          type: string
+        archived:
+          type: boolean
+        revision:
+          type: integer
+          format: int64
+    SearchHit:
+      type: object
+      required:
+      - id
+      - kind
+      - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/EntityKind'
+        name:
+          type: string
+    AliasRequest:
+      type: object
+      required:
+      - alias
+      properties:
+        alias:
+          type: string
+          pattern: '\S'
+          maxLength: 200
+    ArchiveRequest:
+      type: object
+      required:
+      - expectedRevision
+      properties:
+        expectedRevision:
+          type: integer
+          format: int64
+    LocationRequest:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          pattern: '\S'
+          maxLength: 200
+        parentId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+    Location:
+      type: object
+      required:
+      - id
+      - name
+      - parentId
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        parentId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+    CharacterRequest:
+      type: object
+      required:
+      - name
+      - roleType
+      properties:
+        name:
+          type: string
+          pattern: '\S'
+          maxLength: 200
+        roleType:
+          type: string
+          enum:
+          - npc
+          - pc
+        tier:
+          type:
+          - string
+          - 'null'
+          enum:
+          - major
+          - minor
+          - null
+          description: Required (major or minor) for npc; must be omitted or null for pc.
+    Character:
+      type: object
+      required:
+      - id
+      - name
+      - roleType
+      - tier
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        roleType:
+          type: string
+          enum:
+          - npc
+          - pc
+        tier:
+          type:
+          - string
+          - 'null'
+          enum:
+          - major
+          - minor
+          - null
+    FactionRequest:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          pattern: '\S'
+          maxLength: 200
+        summary:
+          type:
+          - string
+          - 'null'
+          maxLength: 2000
+    Faction:
+      type: object
+      required:
+      - id
+      - name
+      - summary
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        summary:
+          type:
+          - string
+          - 'null'
+    FactionRoleRequest:
+      type: object
+      required:
+      - name
+      - authorityLevel
+      properties:
+        name:
+          type: string
+          pattern: '\S'
+          maxLength: 120
+        authorityLevel:
+          type: integer
+          minimum: 0
+    FactionRole:
+      type: object
+      required:
+      - id
+      - factionId
+      - name
+      - authorityLevel
+      properties:
+        id:
+          type: string
+          format: uuid
+        factionId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        authorityLevel:
+          type: integer
+    MembershipRequest:
+      type: object
+      required:
+      - characterId
+      properties:
+        characterId:
+          type: string
+          format: uuid
+        roleId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+    Membership:
+      type: object
+      required:
+      - factionId
+      - characterId
+      - roleId
+      properties:
+        factionId:
+          type: string
+          format: uuid
+        characterId:
+          type: string
+          format: uuid
+        roleId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+    PopulationGroupRequest:
+      type: object
+      required:
+      - name
+      - memberCount
+      properties:
+        name:
+          type: string
+          pattern: '\S'
+          maxLength: 200
+        memberCount:
+          type: integer
+          minimum: 0
+        cultureName:
+          type:
+          - string
+          - 'null'
+          maxLength: 120
+    PopulationGroup:
+      type: object
+      required:
+      - id
+      - name
+      - memberCount
+      - cultureName
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        memberCount:
+          type: integer
+        cultureName:
+          type:
+          - string
+          - 'null'
+    TerritoryRequest:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          pattern: '\S'
+          maxLength: 200
+        boundaryWkt:
+          type:
+          - string
+          - 'null'
+          description: Planar POLYGON in WKT (SRID 0). Must pass ST_IsValid.
+    Territory:
+      type: object
+      required:
+      - id
+      - name
+      - boundaryWkt
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        boundaryWkt:
+          type:
+          - string
+          - 'null'
+    ClaimRequest:
+      type: object
+      required:
+      - claimantId
+      properties:
+        claimantId:
+          type: string
+          format: uuid
+        sinceMinute:
+          type:
+          - integer
+          - 'null'
+          format: int64
+    Claim:
+      type: object
+      required:
+      - territoryId
+      - claimantId
+      - claimantKind
+      - sinceMinute
+      properties:
+        territoryId:
+          type: string
+          format: uuid
+        claimantId:
+          type: string
+          format: uuid
+        claimantKind:
+          type: string
+          enum:
+          - faction
+          - population_group
+        sinceMinute:
+          type:
+          - integer
+          - 'null'
+          format: int64
+    RouteRequest:
+      type: object
+      required:
+      - name
+      - originId
+      - destinationId
+      - durationMinutes
+      properties:
+        name:
+          type: string
+          pattern: '\S'
+          maxLength: 200
+        originId:
+          type: string
+          format: uuid
+        destinationId:
+          type: string
+          format: uuid
+        durationMinutes:
+          type: integer
+          minimum: 1
+    Route:
+      type: object
+      required:
+      - id
+      - name
+      - originId
+      - destinationId
+      - durationMinutes
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        originId:
+          type: string
+          format: uuid
+        destinationId:
+          type: string
+          format: uuid
+        durationMinutes:
+          type: integer
+    MapAssetRequest:
+      type: object
+      required:
+      - name
+      - assetRef
+      properties:
+        name:
+          type: string
+          pattern: '\S'
+          maxLength: 200
+        assetRef:
+          type: string
+          pattern: '\S'
+          maxLength: 500
+        planarScaleUnitsPerPixel:
+          type:
+          - number
+          - 'null'
+          exclusiveMinimum: 0
+    MapAsset:
+      type: object
+      required:
+      - id
+      - name
+      - assetRef
+      - planarScaleUnitsPerPixel
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        assetRef:
+          type: string
+        planarScaleUnitsPerPixel:
+          type:
+          - number
+          - 'null'

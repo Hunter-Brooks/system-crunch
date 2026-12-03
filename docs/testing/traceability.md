@@ -2,7 +2,7 @@
 | Milestone | Requirements | Acceptance |
 |---|---|---|
 | M01 | R01 R15 R19 | AC21 (invalid origin, secret logs only), AC24 (AC01 deferred to M02; AC21 upload to M06, malicious documents to M10; see docs/decisions/0001-m01-readiness-decisions.md) |
-| M02 | R01 R02 R08 | AC01 AC03 |
+| M02 | R01 R02 R08 | AC01 (AC03 moved to M07; see docs/decisions/0002-m02-world-management-decisions.md) |
 | M03 | R04 R06 R13 | AC04 AC13 |
 | M04 | R04 R14 | AC05 AC06 AC10 |
 | M05 | R03 R05 | AC02 AC23 |
