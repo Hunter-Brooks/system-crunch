@@ -1,7 +1,7 @@
 # Traceability
 | Milestone | Requirements | Acceptance |
 |---|---|---|
-| M01 | R01 R15 R19 | AC24 (AC01 and AC21 partly deferred, see docs/decisions/0001-m01-readiness-decisions.md) |
+| M01 | R01 R15 R19 | AC21 (invalid origin, secret logs only), AC24 (AC01 deferred to M02; AC21 upload to M06, malicious documents to M10; see docs/decisions/0001-m01-readiness-decisions.md) |
 | M02 | R01 R02 R08 | AC01 AC03 |
 | M03 | R04 R06 R13 | AC04 AC13 |
 | M04 | R04 R14 | AC05 AC06 AC10 |

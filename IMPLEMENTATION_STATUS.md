@@ -51,6 +51,8 @@ Draft contracts/spec gaps affecting M01:
 - Docker daemon: restarted by developer approval; responds (server version 29.6.1).
 - Database: `docker start system-crunch-db-1` (session 2026-12-02): healthy, 127.0.0.1:5433->5432. Started without Compose, so no secret was read or written.
 - Frontend re-run in session 2026-12-02: not repeated; results above are from the earlier session.
+- Backend re-verify with new ConfigurationPolicyTest (session 2026-12-03, JDK 21, `mvn -B verify`, log backend/target/verify.log): BUILD SUCCESS. Tests run: 16 (ArchitectureTest 2, BackendApplicationTests 1, ConfigurationPolicyTest 3, DatabaseFoundationTest 4, HealthAndOriginTest 5, LoggingRedactionTest 1), 0 failures, 0 errors.
+- Gap resolutions by judgement (2026-12-03, ADR 0001 decisions 4, 12-14; reversible): AC21 split per decision 4; Playwright deferred to the first UI milestone; .env.example names accepted; localhost policy tested via ConfigurationPolicyTest.
 
 ## Blocking issue
 - Resolved (session 2026-12-02): developer freed space on C:; the backend verify above ran successfully. Earlier cause: C: had 0 GB free.
