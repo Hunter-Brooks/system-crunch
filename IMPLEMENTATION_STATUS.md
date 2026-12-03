@@ -54,7 +54,8 @@ Draft contracts/spec gaps affecting M01:
 - Backend re-verify with new ConfigurationPolicyTest (session 2026-12-03, JDK 21, `mvn -B verify`, log backend/target/verify.log): BUILD SUCCESS. Tests run: 16 (ArchitectureTest 2, BackendApplicationTests 1, ConfigurationPolicyTest 3, DatabaseFoundationTest 4, HealthAndOriginTest 5, LoggingRedactionTest 1), 0 failures, 0 errors.
 - Gap resolutions by judgement (2026-12-03, ADR 0001 decisions 4, 12-14; reversible): AC21 split per decision 4; Playwright deferred to the first UI milestone; .env.example names accepted; localhost policy tested via ConfigurationPolicyTest.
 - Health contract (ADR 0001 decision 15): contracts/openapi.yaml now types GET /actuator/health (200 UP, 403, 503 DOWN). YAML parsed with SnakeYAML 2.7 from the local Maven cache (34 paths); no new packages installed.
-- Pushed 2026-12-03: origin/main moved da9f025..e815b9c (commits ca52d92 and e815b9c). Contract change committed separately after that; CI for the newest commit is recorded after its run completes.
+- Pushed 2026-12-03: origin/main moved da9f025..e815b9c (commits ca52d92 and e815b9c), then e815b9c..4f0ac8d (health contract commit).
+- CI (2026-12-03, checked via public GitHub Actions REST API): run 2 on commit e815b9c completed with conclusion success; run 3 on commit 4f0ac8d (current origin/main HEAD) completed with conclusion success. Earlier run 1 on da9f025 also succeeded. Per-job results were not inspected; the run conclusions are success.
 
 ## Blocking issue
 - Resolved (session 2026-12-02): developer freed space on C:; the backend verify above ran successfully. Earlier cause: C: had 0 GB free.
@@ -62,8 +63,10 @@ Draft contracts/spec gaps affecting M01:
 ## Next action
 - Approved 2026-12-02: PostgreSQL on 127.0.0.1:5433 (ADR 0001 decision 10). Volume system-crunch_lwe-db-data reset (ADR decision 11). Local .env created with a generated password (git-ignored, not recorded here). `docker compose config --quiet` exit 0; `docker compose up -d db` started system-crunch-db-1, healthy, 127.0.0.1:5433->5432.
 - Approved 2026-12-02: @types/react and @types/react-dom ^19 (ADR 0001 decision 9).
-- Open M01 items before final closure: (1) GitHub Actions workflow has not run (no remote verified); (2) docs/testing/traceability.md updated for ADR decision 4 (session 2026-12-02: M01 row AC24 only, M10 row gets AC21); (3) Compose `db` health on 5433 was checked via docker start, not via docker compose up.
-- Commit only when authorized. Nothing committed.
+- Resolved 2026-12-03: GitHub Actions has run on the pushed commits (see CI entry above); docs/testing/traceability.md matches ADR decision 4 (M01 row AC24 and AC21 invalid-origin and secret-log parts; M10 row gets AC21 malicious documents).
+- Open M01 item: Compose `db` health on 5433 was checked via `docker start`, not via `docker compose up`. Re-run `docker compose up -d db` and confirm healthy before milestone review. (Docker CLI calls hung or returned exit 1 in the last session; check the daemon first.)
+- Open for human: milestone review of M01 and confirmation of ADR 0001 decisions 12-15. M01 is not closed.
+- Commit and push policy: the tracker-only update was committed and pushed on 2026-12-03 on the user's "best judgement" instruction, following earlier approval for this workstream.
 
 ## Frontend re-verification (session 2026-12-02, Node 22.23.5)
 - npm run typecheck: exit 0. npm test: exit 0, 2 tests passed. npm run build: exit 0.
