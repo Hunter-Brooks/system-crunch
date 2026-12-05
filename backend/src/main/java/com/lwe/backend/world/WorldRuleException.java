@@ -7,7 +7,7 @@ public class WorldRuleException extends RuntimeException {
 
     private final HttpStatus status;
 
-    public WorldRuleException(HttpStatus status, String message) {
+    private WorldRuleException(HttpStatus status, String message) {
         super(message);
         this.status = status;
     }

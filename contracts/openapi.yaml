@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: Living World Engine endpoint inventory (draft)
-  version: 0.2.0
-  description: M01 health and M02 world management endpoints are typed. Every world-scoped endpoint returns 404 (Problem) when the world does not exist. All other paths remain draft inventory and must be finalized at their milestone gate before coding.
+  version: 0.4.0
+  description: M01 health, M02 world management, M03 event ledger and M04 scheduler endpoints (runs, queue jobs, decisions, SSE progress) are typed. Every world-scoped endpoint returns 404 (Problem) when the world does not exist. While a run is non-terminal, ordinary world writes return 409 (ADR 0004 Q4). All other paths remain draft inventory and must be finalized at their milestone gate before coding.
 servers:
 - url: /api/v1
 paths:
@@ -670,9 +670,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /worlds/{id}/events:
     get:
-      responses:
-        default:
-          description: Draft response; must be specified before implementation
+      summary: Timeline. Lists events in ledger sequence order after a cursor.
       parameters:
       - name: id
         in: path
@@ -680,10 +678,37 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: afterSequence
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          minimum: 0
+          default: 0
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+      responses:
+        '200':
+          description: Events.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Event'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
     post:
-      responses:
-        default:
-          description: Draft response; must be specified before implementation
+      summary: Record one immutable event with participants, causes and effects in one transaction (I15). Rejections write no rows.
       parameters:
       - name: id
         in: path
@@ -691,11 +716,38 @@ paths:
         schema:
           type: string
           format: uuid
-  /events/{id}/causality:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEventRequest'
+      responses:
+        '201':
+          description: Event recorded; worldRevision is the world revision after the write.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedEvent'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          description: World revision mismatch, idempotency key reused, or effect target revision mismatch or archived.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: Cross-world or archived reference, unknown effect type, duplicate participant or cause, or causal depth above 32.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /worlds/{id}/events/{eventId}:
     get:
-      responses:
-        default:
-          description: Draft response; must be specified before implementation
+      summary: Get one event with participants, causes and effects.
       parameters:
       - name: id
         in: path
@@ -703,23 +755,24 @@ paths:
         schema:
           type: string
           format: uuid
-  /worlds/{id}/simulation-runs:
-    post:
-      responses:
-        default:
-          description: Draft response; must be specified before implementation
-      parameters:
-      - name: id
+      - name: eventId
         in: path
         required: true
         schema:
           type: string
           format: uuid
-  /simulation-runs/{id}:
+      responses:
+        '200':
+          description: Event detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventDetail'
+        '404':
+          $ref: '#/components/responses/Problem'
+  /worlds/{id}/events/{eventId}/causality:
     get:
-      responses:
-        default:
-          description: Draft response; must be specified before implementation
+      summary: Causal inspection. Lists every ancestor reachable through causes with its shortest distance (AC13).
       parameters:
       - name: id
         in: path
@@ -727,11 +780,24 @@ paths:
         schema:
           type: string
           format: uuid
-  /simulation-runs/{id}/pause:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Causal ancestors.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Causality'
+        '404':
+          $ref: '#/components/responses/Problem'
+  /worlds/{id}/runs:
     post:
-      responses:
-        default:
-          description: Draft response; must be specified before implementation
+      summary: Create a run in CREATED with a pre-run snapshot (ADR 0004 Q2). Driving starts in the background.
       parameters:
       - name: id
         in: path
@@ -739,35 +805,38 @@ paths:
         schema:
           type: string
           format: uuid
-  /simulation-runs/{id}/resume:
-    post:
-      responses:
-        default:
-          description: Draft response; must be specified before implementation
-      parameters:
-      - name: id
-        in: path
+      requestBody:
         required: true
-        schema:
-          type: string
-          format: uuid
-  /simulation-runs/{id}/cancel:
-    post:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRunRequest'
       responses:
-        default:
-          description: Draft response; must be specified before implementation
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-  /simulation-runs/{id}/stream:
+        '201':
+          description: Run created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          description: World revision mismatch, or another run is already active in this world.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: Target minute is before the world minute, or the run would advance more than 365 days.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /worlds/{id}/runs/{runId}:
     get:
-      responses:
-        default:
-          description: Draft response; must be specified before implementation
+      summary: Run status, last checkpoint sequence and diagnostics.
       parameters:
       - name: id
         in: path
@@ -775,11 +844,24 @@ paths:
         schema:
           type: string
           format: uuid
-  /worlds/{id}/approvals:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+        '404':
+          $ref: '#/components/responses/Problem'
+  /worlds/{id}/runs/{runId}/progress:
     get:
-      responses:
-        default:
-          description: Draft response; must be specified before implementation
+      summary: SSE progress. Each checkpoint is sent as event checkpoint with its sequence as the SSE id. A status event with the run is sent once the run settles. The stream closes after five minutes; reconnect with Last-Event-ID to receive later checkpoints.
       parameters:
       - name: id
         in: path
@@ -787,11 +869,31 @@ paths:
         schema:
           type: string
           format: uuid
-  /approvals/{id}/decision:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Last-Event-ID
+        in: header
+        required: false
+        schema:
+          type: integer
+          format: int64
+          minimum: 0
+      responses:
+        '200':
+          description: Event stream. Event checkpoint carries Checkpoint data; event status carries Run data.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '404':
+          $ref: '#/components/responses/Problem'
+  /worlds/{id}/runs/{runId}/pause:
     post:
-      responses:
-        default:
-          description: Draft response; must be specified before implementation
+      summary: Pause a RUNNING run. Committed progress is kept.
       parameters:
       - name: id
         in: path
@@ -799,6 +901,185 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunControlRequest'
+      responses:
+        '200':
+          description: Run paused.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+  /worlds/{id}/runs/{runId}/resume:
+    post:
+      summary: Resume a PAUSED or INTERRUPTED run. Claims left by an earlier step return to PENDING first.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunControlRequest'
+      responses:
+        '200':
+          description: Run resumed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+  /worlds/{id}/runs/{runId}/cancel:
+    post:
+      summary: Cancel a non-terminal run. Committed progress is kept. Restore is not part of M04 (ADR 0004 Q3).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunControlRequest'
+      responses:
+        '200':
+          description: Run cancelled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+  /worlds/{id}/runs/{runId}/decisions:
+    post:
+      summary: Decide the pending major-effect approval. approve commits the proposal once. reject writes no effects and queues reconsideration 60 game minutes after the due minute. revise queues a new proposal (three revisions maximum). actor is an unauthenticated label until M08 (ADR 0004 decision 1).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionRequest'
+      responses:
+        '200':
+          description: Decision recorded; the run continues, completes or waits again.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          description: Run is not waiting for approval, revision mismatch, or the world changed since the proposal (reject or revise it).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: Revision limit reached for this proposal.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /worlds/{id}/jobs:
+    post:
+      summary: Enqueue a job outside any run. Blocked with 409 while a run is non-terminal (AC07). At most 500 jobs may be due at the same minute.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnqueueJobRequest'
+      responses:
+        '201':
+          description: Job queued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          description: A run is active in this world, or the idempotency key is already used.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: The per-minute job limit is reached.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /worlds/{id}/imports:
     post:
       responses:
@@ -1404,6 +1685,249 @@ components:
           - number
           - 'null'
           exclusiveMinimum: 0
+    EventVisibility:
+      type: string
+      enum:
+      - public
+      - restricted
+      - secret
+    EventParticipantRole:
+      type: string
+      enum:
+      - actor
+      - target
+      - witness
+    EventEffectType:
+      type: string
+      enum:
+      - entity_renamed
+      - entity_archived
+    CreateEventRequest:
+      type: object
+      required:
+      - expectedWorldRevision
+      - idempotencyKey
+      - kind
+      - summary
+      - occurredAtMinute
+      - significance
+      - visibility
+      properties:
+        expectedWorldRevision:
+          type: integer
+          format: int64
+          description: Must equal the world revision read before the write; otherwise 409.
+        idempotencyKey:
+          type: string
+          pattern: '\S'
+          maxLength: 128
+          description: Unique per world. A reused key is rejected with 409.
+        kind:
+          type: string
+          pattern: '\S'
+          maxLength: 64
+        summary:
+          type: string
+          pattern: '\S'
+          maxLength: 2000
+        occurredAtMinute:
+          type: integer
+          format: int64
+          minimum: 0
+        significance:
+          type: integer
+          minimum: 0
+          maximum: 100
+        visibility:
+          $ref: '#/components/schemas/EventVisibility'
+        participants:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventParticipantRequest'
+        causeEventIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Earlier events in the same world. Resulting causal depth must stay at or below 32.
+        effects:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventEffectRequest'
+    EventParticipantRequest:
+      type: object
+      required:
+      - entityId
+      - role
+      properties:
+        entityId:
+          type: string
+          format: uuid
+        role:
+          $ref: '#/components/schemas/EventParticipantRole'
+    EventEffectRequest:
+      type: object
+      required:
+      - type
+      - targetEntityId
+      - expectedRevision
+      properties:
+        type:
+          $ref: '#/components/schemas/EventEffectType'
+        targetEntityId:
+          type: string
+          format: uuid
+        expectedRevision:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Target entity revision the caller holds; the write fails if it differs.
+        newName:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+          description: Required for entity_renamed; must be omitted or null for entity_archived.
+    Event:
+      type: object
+      required:
+      - id
+      - sequenceNo
+      - occurredAtMinute
+      - kind
+      - summary
+      - significance
+      - visibility
+      - causalDepth
+      properties:
+        id:
+          type: string
+          format: uuid
+        sequenceNo:
+          type: integer
+          format: int64
+          description: Unique per world; defines timeline order.
+        occurredAtMinute:
+          type: integer
+          format: int64
+        kind:
+          type: string
+        summary:
+          type: string
+        significance:
+          type: integer
+          minimum: 0
+          maximum: 100
+        visibility:
+          $ref: '#/components/schemas/EventVisibility'
+        causalDepth:
+          type: integer
+          minimum: 0
+          maximum: 32
+    EventParticipant:
+      type: object
+      required:
+      - entityId
+      - role
+      properties:
+        entityId:
+          type: string
+          format: uuid
+        role:
+          $ref: '#/components/schemas/EventParticipantRole'
+    EventEffect:
+      type: object
+      required:
+      - ordinal
+      - type
+      - targetEntityId
+      - revisionBefore
+      - revisionAfter
+      - newName
+      properties:
+        ordinal:
+          type: integer
+          minimum: 0
+        type:
+          $ref: '#/components/schemas/EventEffectType'
+        targetEntityId:
+          type: string
+          format: uuid
+        revisionBefore:
+          type: integer
+          format: int64
+        revisionAfter:
+          type: integer
+          format: int64
+        newName:
+          type:
+          - string
+          - 'null'
+    EventDetail:
+      type: object
+      required:
+      - event
+      - participants
+      - causeEventIds
+      - effects
+      properties:
+        event:
+          $ref: '#/components/schemas/Event'
+        participants:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventParticipant'
+        causeEventIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        effects:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventEffect'
+    CreatedEvent:
+      type: object
+      required:
+      - event
+      - worldRevision
+      properties:
+        event:
+          $ref: '#/components/schemas/EventDetail'
+        worldRevision:
+          type: integer
+          format: int64
+          description: World revision after the write.
+    Ancestor:
+      type: object
+      required:
+      - eventId
+      - sequenceNo
+      - distance
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        sequenceNo:
+          type: integer
+          format: int64
+        distance:
+          type: integer
+          minimum: 1
+          description: Shortest number of cause edges from the requested event.
+    Causality:
+      type: object
+      required:
+      - eventId
+      - ancestors
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        ancestors:
+          type: array
+          items:
+            $ref: '#/components/schemas/Ancestor'
     MapAsset:
       type: object
       required:
@@ -1423,3 +1947,253 @@ components:
           type:
           - number
           - 'null'
+    CreateRunRequest:
+      type: object
+      required:
+      - expectedWorldRevision
+      - targetMinute
+      properties:
+        expectedWorldRevision:
+          type: integer
+          format: int64
+          description: Must equal the current world revision; otherwise 409.
+        targetMinute:
+          type: integer
+          format: int64
+          minimum: 0
+          description: At or after the current world minute, and at most 365 days ahead.
+    RunControlRequest:
+      type: object
+      required:
+      - expectedRevision
+      properties:
+        expectedRevision:
+          type: integer
+          format: int64
+          description: The run revision the caller holds; otherwise 409.
+    DecisionRequest:
+      type: object
+      required:
+      - decision
+      - actor
+      - expectedRevision
+      properties:
+        decision:
+          type: string
+          enum:
+          - approve
+          - reject
+          - revise
+        actor:
+          type: string
+          pattern: '\S'
+          maxLength: 64
+          description: Unauthenticated label until M08 (ADR 0004 decision 1).
+        expectedRevision:
+          type: integer
+          format: int64
+    RunStatus:
+      type: string
+      enum:
+      - CREATED
+      - RUNNING
+      - PAUSED
+      - APPROVAL_REQUIRED
+      - INTERRUPTED
+      - FAILED
+      - COMPLETED
+      - CANCELLED
+    Run:
+      type: object
+      required:
+      - id
+      - worldId
+      - status
+      - targetMinute
+      - baseWorldRevision
+      - lastSequence
+      - jobsProcessed
+      - aiCalls
+      - diagnostics
+      - revision
+      properties:
+        id:
+          type: string
+          format: uuid
+        worldId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/RunStatus'
+        targetMinute:
+          type: integer
+          format: int64
+        baseWorldRevision:
+          type: integer
+          format: int64
+        lastSequence:
+          type: integer
+          format: int64
+          description: Highest checkpoint sequence; the SSE event id.
+        jobsProcessed:
+          type: integer
+        aiCalls:
+          type: integer
+        diagnostics:
+          type: object
+          additionalProperties: true
+        revision:
+          type: integer
+          format: int64
+    ProposalFeasibility:
+      type: string
+      enum:
+      - rollable
+      - impossible
+      - guaranteed
+    Proposal:
+      type: object
+      required:
+      - actionId
+      - kind
+      - category
+      - summary
+      - significance
+      - visibility
+      - feasibility
+      properties:
+        actionId:
+          type: string
+          pattern: '\S'
+          maxLength: 64
+        kind:
+          type: string
+          pattern: '\S'
+          maxLength: 64
+        category:
+          type: string
+          pattern: '\S'
+          maxLength: 64
+          description: Matched against the major-effect list (ADR 0003 decision 3). Any entity_archived effect also makes the proposal major (ADR 0004 amendment decision 6).
+        summary:
+          type: string
+          pattern: '\S'
+          maxLength: 2000
+        significance:
+          type: integer
+          minimum: 0
+          maximum: 100
+        visibility:
+          $ref: '#/components/schemas/EventVisibility'
+        feasibility:
+          $ref: '#/components/schemas/ProposalFeasibility'
+        capability:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 100
+          description: Required for rollable proposals.
+        difficulty:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 100
+          description: Required for rollable proposals.
+        modifiers:
+          type:
+          - integer
+          - 'null'
+          minimum: -100
+          maximum: 100
+          description: Defaults to 0.
+        effects:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventEffectRequest'
+    EnqueueJobRequest:
+      type: object
+      required:
+      - idempotencyKey
+      - dueMinute
+      - priority
+      - proposal
+      properties:
+        idempotencyKey:
+          type: string
+          pattern: '\S'
+          maxLength: 128
+          description: Unique per world.
+        dueMinute:
+          type: integer
+          format: int64
+          minimum: 0
+        priority:
+          type: integer
+          enum:
+          - 10
+          - 20
+          - 30
+          - 40
+          - 50
+          - 60
+          - 70
+          - 80
+          - 90
+        proposal:
+          $ref: '#/components/schemas/Proposal'
+    Job:
+      type: object
+      required:
+      - id
+      - dueMinute
+      - priority
+      - status
+      - attempts
+      - idempotencyKey
+      properties:
+        id:
+          type: string
+          format: uuid
+        dueMinute:
+          type: integer
+          format: int64
+        priority:
+          type: integer
+        status:
+          type: string
+          enum:
+          - PENDING
+          - CLAIMED
+          - DONE
+          - REJECTED
+          - REVISED
+          - FAILED
+        attempts:
+          type: integer
+          maximum: 2
+        idempotencyKey:
+          type: string
+    Checkpoint:
+      type: object
+      required:
+      - sequence
+      - worldRevision
+      - worldMinute
+      properties:
+        sequence:
+          type: integer
+          format: int64
+          description: Unique per run; the SSE event id.
+        worldRevision:
+          type: integer
+          format: int64
+        worldMinute:
+          type: integer
+          format: int64
+        lastJobId:
+          type:
+          - string
+          - 'null'
+          format: uuid

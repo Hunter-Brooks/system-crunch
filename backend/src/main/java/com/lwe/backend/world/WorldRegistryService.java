@@ -2,6 +2,7 @@ package com.lwe.backend.world;
 
 import com.lwe.backend.world.WorldDtos.*;
 import java.math.BigDecimal;
+import java.security.SecureRandom;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -54,10 +55,15 @@ public class WorldRegistryService {
             rs.getObject("id", UUID.class), rs.getString("name"), rs.getString("asset_ref"),
             rs.getBigDecimal("planar_scale_units_per_pixel"));
 
-    private final JdbcTemplate jdbc;
+    /** World seeds (ADR 0004 Q1) are drawn from a CSPRNG and never changed after creation. */
+    private static final SecureRandom SEEDS = new SecureRandom();
 
-    public WorldRegistryService(JdbcTemplate jdbc) {
+    private final JdbcTemplate jdbc;
+    private final WorldWriteGuard writeGuard;
+
+    public WorldRegistryService(JdbcTemplate jdbc, WorldWriteGuard writeGuard) {
         this.jdbc = jdbc;
+        this.writeGuard = writeGuard;
     }
 
     // ---------------------------------------------------------------- worlds
@@ -65,7 +71,7 @@ public class WorldRegistryService {
     @Transactional
     public WorldView createWorld(String name) {
         UUID id = UUID.randomUUID();
-        jdbc.update("INSERT INTO worlds (id, name) VALUES (?, ?)", id, name);
+        jdbc.update("INSERT INTO worlds (id, name, world_seed) VALUES (?, ?, ?)", id, name, SEEDS.nextLong());
         jdbc.update("INSERT INTO world_settings (world_id) VALUES (?)", id);
         return findWorld(id);
     }
@@ -103,13 +109,13 @@ public class WorldRegistryService {
     }
 
     /** Escapes LIKE wildcards so user input matches literally. */
-    static String escapeLike(String raw) {
+    private static String escapeLike(String raw) {
         return raw.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     @Transactional
     public void addAlias(UUID worldId, UUID entityId, AliasRequest req) {
-        requireWorld(worldId);
+        requireWritable(worldId);
         liveKind(worldId, entityId);
         jdbc.update("INSERT INTO entity_aliases (id, world_id, entity_id, alias) VALUES (?, ?, ?, ?)",
                 UUID.randomUUID(), worldId, entityId, req.alias());
@@ -118,7 +124,7 @@ public class WorldRegistryService {
     /** Archives rather than deletes (I17). Requires the caller to hold the current revision. */
     @Transactional
     public EntityView archiveEntity(UUID worldId, UUID entityId, long expectedRevision) {
-        requireWorld(worldId);
+        requireWritable(worldId);
         int updated = jdbc.update("""
                 UPDATE entities SET archived = true, revision = revision + 1, updated_at = now()
                 WHERE world_id = ? AND id = ? AND revision = ? AND NOT archived
@@ -140,7 +146,7 @@ public class WorldRegistryService {
 
     @Transactional
     public LocationView createLocation(UUID worldId, LocationRequest req) {
-        requireWorld(worldId);
+        requireWritable(worldId);
         if (req.parentId() != null) {
             requireLiveKind(worldId, req.parentId(), "location");
         }
@@ -165,7 +171,7 @@ public class WorldRegistryService {
 
     @Transactional
     public CharacterView createCharacter(UUID worldId, CharacterRequest req) {
-        requireWorld(worldId);
+        requireWritable(worldId);
         String role = req.roleType();
         String tier = req.tier();
         if ("npc".equals(role)) {
@@ -206,7 +212,7 @@ public class WorldRegistryService {
 
     @Transactional
     public FactionView createFaction(UUID worldId, FactionRequest req) {
-        requireWorld(worldId);
+        requireWritable(worldId);
         UUID id = insertEntity(worldId, "faction", req.name());
         jdbc.update("INSERT INTO factions (id, world_id, summary) VALUES (?, ?, ?)", id, worldId, req.summary());
         return new FactionView(id, req.name(), req.summary());
@@ -226,7 +232,7 @@ public class WorldRegistryService {
 
     @Transactional
     public FactionRoleView createFactionRole(UUID worldId, UUID factionId, FactionRoleRequest req) {
-        requireWorld(worldId);
+        requireWritable(worldId);
         requireLiveKind(worldId, factionId, "faction");
         if (req.authorityLevel() < 0) {
             throw WorldRuleException.badRequest("Authority level must be zero or greater");
@@ -239,7 +245,7 @@ public class WorldRegistryService {
 
     @Transactional
     public MembershipView addMembership(UUID worldId, UUID factionId, MembershipRequest req) {
-        requireWorld(worldId);
+        requireWritable(worldId);
         requireLiveKind(worldId, factionId, "faction");
         requireLiveKind(worldId, req.characterId(), "character");
         if (req.roleId() != null) {
@@ -259,7 +265,7 @@ public class WorldRegistryService {
 
     @Transactional
     public PopulationView createPopulationGroup(UUID worldId, PopulationRequest req) {
-        requireWorld(worldId);
+        requireWritable(worldId);
         if (req.memberCount() < 0) {
             throw WorldRuleException.badRequest("Member count must be zero or greater");
         }
@@ -285,7 +291,7 @@ public class WorldRegistryService {
 
     @Transactional
     public TerritoryView createTerritory(UUID worldId, TerritoryRequest req) {
-        requireWorld(worldId);
+        requireWritable(worldId);
         String wkt = req.boundaryWkt();
         if (wkt != null && !isValidPolygon(wkt)) {
             throw WorldRuleException.badRequest("Boundary must be a valid planar POLYGON in WKT");
@@ -311,7 +317,7 @@ public class WorldRegistryService {
     /** Claimant must be a live faction or population group in the same world; its kind is read from the registry. */
     @Transactional
     public ClaimView addClaim(UUID worldId, UUID territoryId, ClaimRequest req) {
-        requireWorld(worldId);
+        requireWritable(worldId);
         requireLiveKind(worldId, territoryId, "territory");
         String kind = liveKind(worldId, req.claimantId());
         if (!"faction".equals(kind) && !"population_group".equals(kind)) {
@@ -340,7 +346,7 @@ public class WorldRegistryService {
 
     @Transactional
     public RouteView createRoute(UUID worldId, RouteRequest req) {
-        requireWorld(worldId);
+        requireWritable(worldId);
         if (req.durationMinutes() < 1) {
             throw WorldRuleException.badRequest("Route duration must be at least one minute");
         }
@@ -373,7 +379,7 @@ public class WorldRegistryService {
 
     @Transactional
     public MapAssetView createMapAsset(UUID worldId, MapAssetRequest req) {
-        requireWorld(worldId);
+        requireWritable(worldId);
         BigDecimal scale = req.planarScaleUnitsPerPixel();
         if (scale != null && scale.signum() <= 0) {
             throw WorldRuleException.badRequest("Planar scale must be greater than zero");
@@ -402,6 +408,12 @@ public class WorldRegistryService {
 
     private void requireWorld(UUID worldId) {
         findWorld(worldId);
+    }
+
+    /** Ordinary edits: the world must exist and no scheduler run may be active (ADR 0004 Q4, AC07). */
+    private void requireWritable(UUID worldId) {
+        findWorld(worldId);
+        writeGuard.requireOrdinaryWriteAllowed(worldId);
     }
 
     private UUID insertEntity(UUID worldId, String kind, String name) {
