@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: Living World Engine endpoint inventory (draft)
-  version: 0.4.0
-  description: M01 health, M02 world management, M03 event ledger and M04 scheduler endpoints (runs, queue jobs, decisions, SSE progress) are typed. Every world-scoped endpoint returns 404 (Problem) when the world does not exist. While a run is non-terminal, ordinary world writes return 409 (ADR 0004 Q4). All other paths remain draft inventory and must be finalized at their milestone gate before coding.
+  version: 0.5.0
+  description: M01 health, M02 world management, M03 event ledger, M04 scheduler endpoints (runs, queue jobs, decisions, SSE progress) and M05 knowledge endpoints (facts, transmissions, deliveries, maintenance, beliefs, memories, relationships) are typed. Every world-scoped endpoint returns 404 (Problem) when the world does not exist. While a run is non-terminal, ordinary world writes return 409 (ADR 0004 Q4). All other paths remain draft inventory and must be finalized at their milestone gate before coding.
 servers:
 - url: /api/v1
 paths:
@@ -249,42 +249,6 @@ paths:
           format: uuid
   /characters/{id}/thought-preview:
     post:
-      responses:
-        default:
-          description: Draft response; must be specified before implementation
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-  /characters/{id}/memories:
-    get:
-      responses:
-        default:
-          description: Draft response; must be specified before implementation
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-  /characters/{id}/beliefs:
-    get:
-      responses:
-        default:
-          description: Draft response; must be specified before implementation
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-  /characters/{id}/relationships:
-    get:
       responses:
         default:
           description: Draft response; must be specified before implementation
@@ -793,6 +757,350 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Causality'
+        '404':
+          $ref: '#/components/responses/Problem'
+  /worlds/{id}/facts:
+    post:
+      summary: Create a canonical fact (ADR 0005 Q5). Facts are immutable in M05. The ordinary-write guard applies.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFactRequest'
+      responses:
+        '201':
+          description: Fact created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Fact'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+  /worlds/{id}/transmissions:
+    post:
+      summary: Schedule a transmission from a source character to a recipient character. The recipient learns nothing until delivery (AC02). The ordinary-write guard applies. Source and recipient must differ. claimedTruth is set exactly when factId is set.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTransmissionRequest'
+      responses:
+        '201':
+          description: Transmission scheduled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transmission'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+  /worlds/{id}/transmissions/{transmissionId}:
+    get:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: transmissionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Transmission.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transmission'
+        '404':
+          $ref: '#/components/responses/Problem'
+  /worlds/{id}/knowledge/deliveries:
+    post:
+      summary: Deliver every scheduled transmission due by throughMinute (ADR 0005 decision 12). Each delivery creates or reinforces a belief with provenance and creates a recipient memory. Replaying the call delivers nothing new. throughMinute may not exceed the world clock (I12). The ordinary-write guard applies.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThroughMinuteRequest'
+      responses:
+        '200':
+          description: Delivery result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryResult'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /worlds/{id}/knowledge/maintenance:
+    post:
+      summary: Apply memory decay and consolidation through throughMinute (ADR 0005 decisions 7, 12, 16). Nothing is deleted. Sources of a consolidated summary become consolidated. throughMinute may not exceed the world clock (I12). The ordinary-write guard applies.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThroughMinuteRequest'
+      responses:
+        '200':
+          description: Maintenance result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceResult'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /worlds/{id}/characters/{entityId}/beliefs:
+    get:
+      summary: List beliefs held by an entity, ordered by acquisition minute. Reads are not visibility-filtered until M08 (ADR 0005 decision 17).
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: entityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Beliefs.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Belief'
+        '404':
+          $ref: '#/components/responses/Problem'
+  /worlds/{id}/characters/{entityId}/memories:
+    get:
+      summary: List memories held by an entity, ordered by minute. limit is 1 to 100 (default 50). Cursor paging is not implemented yet (see the tracker). Reads are not visibility-filtered until M08.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: entityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+      responses:
+        '200':
+          description: Memories.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Memory'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+  /worlds/{id}/relationships:
+    get:
+      summary: List outgoing directional relationships of one source character.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sourceEntityId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Relationships.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Relationship'
+        '404':
+          $ref: '#/components/responses/Problem'
+  /worlds/{id}/relationships/{sourceEntityId}/{targetEntityId}:
+    get:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sourceEntityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: targetEntityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Relationship.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Relationship'
+        '404':
+          $ref: '#/components/responses/Problem'
+    put:
+      summary: Create (expectedRevision 0, returns 201) or update (expectedRevision equals the current revision, returns 200) a directional relationship. A stale revision returns 409 and writes no history. The ordinary-write guard applies.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sourceEntityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: targetEntityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RelationshipRequest'
+      responses:
+        '200':
+          description: Relationship updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Relationship'
+        '201':
+          description: Relationship created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Relationship'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+  /worlds/{id}/relationships/{sourceEntityId}/{targetEntityId}/history:
+    get:
+      summary: Append-only history, one entry per revision.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sourceEntityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: targetEntityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: History entries, oldest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RelationshipHistoryEntry'
         '404':
           $ref: '#/components/responses/Problem'
   /worlds/{id}/runs:
@@ -1427,6 +1735,384 @@ components:
           - major
           - minor
           - null
+    CreateFactRequest:
+      type: object
+      required:
+      - proposition
+      - truth
+      - confidentiality
+      properties:
+        proposition:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        subjectEntityId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        truth:
+          type: boolean
+        confidentiality:
+          type: string
+          enum:
+          - public
+          - restricted
+          - secret
+    Fact:
+      type: object
+      required:
+      - id
+      - proposition
+      - truth
+      - confidentiality
+      - revision
+      properties:
+        id:
+          type: string
+          format: uuid
+        proposition:
+          type: string
+        subjectEntityId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        truth:
+          type: boolean
+        confidentiality:
+          type: string
+          enum:
+          - public
+          - restricted
+          - secret
+        revision:
+          type: integer
+          minimum: 0
+    CreateTransmissionRequest:
+      type: object
+      required:
+      - sourceEntityId
+      - recipientEntityId
+      - channel
+      - proposition
+      - reliability
+      - salience
+      - confidentiality
+      - departureMinute
+      - deliveryMinute
+      properties:
+        sourceEntityId:
+          type: string
+          format: uuid
+        recipientEntityId:
+          type: string
+          format: uuid
+        channel:
+          type: string
+          enum:
+          - word_of_mouth
+          - messenger
+          - letter
+        proposition:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        factId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        claimedTruth:
+          type:
+          - boolean
+          - 'null'
+          description: Required exactly when factId is set. true means the sender claims the linked fact is true.
+        reliability:
+          type: integer
+          minimum: 0
+          maximum: 100
+        salience:
+          type: integer
+          minimum: 0
+          maximum: 100
+        confidentiality:
+          type: string
+          enum:
+          - public
+          - restricted
+          - secret
+        departureMinute:
+          type: integer
+          minimum: 0
+        deliveryMinute:
+          type: integer
+          minimum: 0
+          description: Must be at or after departureMinute.
+    Transmission:
+      type: object
+      required:
+      - id
+      - sourceEntityId
+      - recipientEntityId
+      - channel
+      - proposition
+      - reliability
+      - salience
+      - confidentiality
+      - departureMinute
+      - deliveryMinute
+      - status
+      - revision
+      properties:
+        id:
+          type: string
+          format: uuid
+        sourceEntityId:
+          type: string
+          format: uuid
+        recipientEntityId:
+          type: string
+          format: uuid
+        channel:
+          type: string
+        proposition:
+          type: string
+        factId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        claimedTruth:
+          type:
+          - boolean
+          - 'null'
+        reliability:
+          type: integer
+        salience:
+          type: integer
+        confidentiality:
+          type: string
+        departureMinute:
+          type: integer
+        deliveryMinute:
+          type: integer
+        status:
+          type: string
+          enum:
+          - scheduled
+          - delivered
+        deliveredMinute:
+          type:
+          - integer
+          - 'null'
+        revision:
+          type: integer
+          minimum: 0
+    ThroughMinuteRequest:
+      type: object
+      required:
+      - throughMinute
+      properties:
+        throughMinute:
+          type: integer
+          minimum: 0
+    DeliveryResult:
+      type: object
+      required:
+      - throughMinute
+      - delivered
+      - beliefsCreated
+      - beliefsReinforced
+      - memoriesCreated
+      properties:
+        throughMinute:
+          type: integer
+        delivered:
+          type: integer
+        beliefsCreated:
+          type: integer
+        beliefsReinforced:
+          type: integer
+        memoriesCreated:
+          type: integer
+    MaintenanceResult:
+      type: object
+      required:
+      - throughMinute
+      - memoriesDecayed
+      - memoriesNowDecayed
+      - summariesCreated
+      - memoriesConsolidated
+      properties:
+        throughMinute:
+          type: integer
+        memoriesDecayed:
+          type: integer
+        memoriesNowDecayed:
+          type: integer
+        summariesCreated:
+          type: integer
+        memoriesConsolidated:
+          type: integer
+    Belief:
+      type: object
+      required:
+      - id
+      - holderEntityId
+      - proposition
+      - confidence
+      - acquiredMinute
+      - sourceTransmissionId
+      properties:
+        id:
+          type: string
+          format: uuid
+        holderEntityId:
+          type: string
+          format: uuid
+        proposition:
+          type: string
+        factId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        isTrue:
+          type:
+          - boolean
+          - 'null'
+          description: Set exactly when factId is set. Null means the rumour is not linked to a canonical fact (unknown).
+        confidence:
+          type: integer
+          minimum: 0
+          maximum: 100
+        acquiredMinute:
+          type: integer
+        sourceTransmissionId:
+          type: string
+          format: uuid
+    Memory:
+      type: object
+      required:
+      - id
+      - holderEntityId
+      - summary
+      - salience
+      - status
+      - visibility
+      - atMinute
+      properties:
+        id:
+          type: string
+          format: uuid
+        holderEntityId:
+          type: string
+          format: uuid
+        summary:
+          type: string
+        salience:
+          type: integer
+          minimum: 0
+          maximum: 100
+        status:
+          type: string
+          enum:
+          - active
+          - consolidated
+          - decayed
+        visibility:
+          type: string
+          enum:
+          - public
+          - restricted
+          - secret
+        atMinute:
+          type: integer
+        sourceBeliefId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+    Dimensions:
+      type: object
+      required:
+      - trust
+      - affection
+      - fear
+      - loyalty
+      - resentment
+      - respect
+      properties:
+        trust:
+          type: integer
+          minimum: -100
+          maximum: 100
+        affection:
+          type: integer
+          minimum: -100
+          maximum: 100
+        fear:
+          type: integer
+          minimum: -100
+          maximum: 100
+        loyalty:
+          type: integer
+          minimum: -100
+          maximum: 100
+        resentment:
+          type: integer
+          minimum: -100
+          maximum: 100
+        respect:
+          type: integer
+          minimum: -100
+          maximum: 100
+    RelationshipRequest:
+      type: object
+      required:
+      - expectedRevision
+      - values
+      properties:
+        expectedRevision:
+          type: integer
+          minimum: 0
+          description: 0 to create. Otherwise the current revision.
+        values:
+          $ref: '#/components/schemas/Dimensions'
+    Relationship:
+      type: object
+      required:
+      - sourceEntityId
+      - targetEntityId
+      - revision
+      - values
+      properties:
+        sourceEntityId:
+          type: string
+          format: uuid
+        targetEntityId:
+          type: string
+          format: uuid
+        revision:
+          type: integer
+          minimum: 1
+        values:
+          $ref: '#/components/schemas/Dimensions'
+    RelationshipHistoryEntry:
+      type: object
+      required:
+      - revision
+      - changedMinute
+      - values
+      properties:
+        revision:
+          type: integer
+          minimum: 1
+        changedMinute:
+          type: integer
+        values:
+          $ref: '#/components/schemas/Dimensions'
     FactionRequest:
       type: object
       required:

@@ -1,6 +1,6 @@
 # ADR 0004: M04 scheduler decisions
 
-Status: Approved by developer (2026-12-03) at the M04 task 1 gate. M03 closed by developer (2026-12-03, ADR 0003).
+Status: Approved by developer (2026-12-03) at the M04 task 1 gate. Closed by developer (2026-12-05, decision 9). M03 closed by developer (2026-12-03, ADR 0003).
 Requirements: R04 R14. Acceptance: AC04 (completes here, see decision 1), AC05, AC06, AC10.
 
 ## Decisions
@@ -56,3 +56,5 @@ The developer delegated these two choices to the agent ("best judgement"). They 
 Test status (2026-12-05, Docker Desktop running): `SchedulerTest` gained two tests (archive labelled as routine still pauses; several major proposals in one run each need one approval). Three crash tests whose second job archives a faction now assert the approval pause and approve it once. `SchedulerTest` 12 of 12 pass, and `mvn -B verify` in backend/ passes (see IMPLEMENTATION_STATUS.md).
 
 8. Contract and traceability (2026-12-05): `contracts/openapi.yaml` types the M04 run, job, decision and SSE endpoints under /api/v1/worlds/{id}, as approved in the API section above. The draft simulation-runs and approvals entries are replaced by these. Traceability M04 lists AC04, AC05, AC06 and AC07 (run-active block only). AC10 moves to M13, because restore is deferred (Q3) and M04 writes only the snapshot.
+9. Closure (2026-12-05, developer approved closure of M04). Evidence: commit a8f0e01 on origin/main; `mvn -B verify` in backend/ before the commit: BUILD SUCCESS, 81 tests, 0 failures, 0 errors. Known gaps carried forward, not closed here: approval actor is an unauthenticated label (decision 1, until M08); visibility is not enforced (ADR 0003 decision 5, until M08).
+10. Critical and partial outcome thresholds remain unbuilt. Under the developer's "best judgement" instruction, no values were chosen: decision 2 requires explicit values, and no M04 or M05 acceptance criterion depends on them. They need a separate approval before any milestone that uses partial or critical outcomes.
